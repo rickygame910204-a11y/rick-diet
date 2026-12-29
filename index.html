@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Nutrition">
+    <title>Nutrition Tracker</title>
+    <style>
+        :root {
+            --bg1: #0a0a0a;
+            --bg2: #1a1a1a;
+            --card: #1c1c1e;
+            --card-border: #2c2c2e;
+            --text: #f2f2f7;
+            --sub: #8e8e93;
+            --accent: #0a84ff;
+            --accent-light: #64d2ff;
+            --danger: #ff453a;
+            --icon: #aeaeb2;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: linear-gradient(165deg, #000000 0%, #0d0d0d 40%, #1a1a1a 100%);
+            background-attachment: fixed;
+            color: var(--text);
+            line-height: 1.4;
+            max-width: 480px;
+            margin: 0 auto;
+            padding-bottom: 90px;
+            min-height: 100vh;
+            position: relative;
+        }
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+            pointer-events: none;
+            z-index: -1;
+        }
+        header {
+            background: rgba(28,28,30,0.85);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            padding: 16px 16px 10px;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            border-bottom: 1px solid var(--card-border);
+        }
+        h1 { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.3px; }
+        .date-nav { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+        .date-nav button { background: none; border: none; font-size: 1.5rem; padding: 2px 14px; cursor: pointer; color: var(--icon); }
+        .date-display { font-weight: 600; font-size: 1.05rem; }
+
+        .summary-card {
+            background: var(--card);
+            margin: 14px 12px;
+            border-radius: 18px;
+            padding: 18px;
+            border: 1px solid var(--card-border);
+            box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+        }
+        .cal-ring { display: flex; align-items: center; gap: 18px; }
+        .ring {
+            width: 96px; height: 96px; border-radius: 50%;
+            background: conic-gradient(var(--accent) calc(var(--pct)*1%), #2c2c2e 0);
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 0 20px rgba(10,132,255,0.25);
+        }
+        .ring-inner {
+            width: 74px; height: 74px; background: var(--card); border-radius: 50%;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            font-weight: 700; font-size: 1.1rem;
+        }
+        .ring-inner span { font-size: 0.7rem; color: var(--sub); font-weight: 400; margin-top: 2px; }
+        .macros { flex: 1; }
+        .macro-row { display: flex; justify-content: space-between; margin: 5px 0 2px; font-size: 0.88rem; }
+        .macro-bar {
+            height: 8px; background: #2c2c2e; border-radius: 4px; overflow: hidden; position: relative;
+        }
+        .macro-fill {
+            height: 100%; border-radius: 4px; width: 0%;
+            background: linear-gradient(90deg, #64d2ff 0%, #0a84ff 50%, #0051d5 100%);
+            box-shadow: 0 0 8px rgba(10,132,255,0.6), inset 0 1px 0 rgba(255,255,255,0.3);
+            transition: width 0.4s ease;
+            position: relative;
+        }
+        .macro-fill::after {
+            content: "";
+            position: absolute; inset: 0;
+            background: linear-gradient(180deg, rgba(255,255,255,0.35) 0%, transparent 50%);
+            border-radius: 4px;
+        }
+
+        .meal-section {
+            background: var(--card);
+            margin: 12px;
+            border-radius: 16px;
+            border: 1px solid var(--card-border);
+            overflow: hidden;
+        }
+        .meal-header {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 14px 16px;
+            background: #222224;
+            border-bottom: 1px solid var(--card-border);
+            font-weight: 600;
+        }
+        .meal-header button {
+            background: #2c2c2e; color: var(--text); border: none;
+            border-radius: 20px; padding: 6px 14px; font-size: 0.85rem; cursor: pointer;
+        }
+        .meal-items { padding: 0 16px; }
+        .meal-item {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 12px 0; border-bottom: 1px solid #2c2c2e;
+        }
+        .meal-item:last-child { border-bottom: none; }
+        .item-name { font-weight: 500; }
+        .item-detail { font-size: 0.78rem; color: var(--sub); }
+        .item-cal { font-weight: 600; color: #ff9f0a; }
+
+        .bottom-nav {
+            position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+            width: 100%; max-width: 480px;
+            background: rgba(28,28,30,0.92);
+            backdrop-filter: blur(20px);
+            display: flex; border-top: 1px solid var(--card-border);
+            padding: 8px 0 16px; z-index: 20;
+        }
+        .nav-btn {
+            flex: 1; text-align: center; background: none; border: none;
+            font-size: 0.7rem; color: var(--icon); cursor: pointer; padding: 4px;
+        }
+        .nav-btn.active { color: var(--accent-light); }
+        .nav-btn span { display: block; font-size: 1.5rem; margin-bottom: 2px; }
+
+        .page { display: none; }
+        .page.active { display: block; }
+
+        .card {
+            background: var(--card);
+            margin: 12px;
+            border-radius: 16px;
+            padding: 16px;
+            border: 1px solid var(--card-border);
+        }
+        label { display: block; margin: 12px 0 4px; font-size: 0.82rem; color: var(--sub); font-weight: 500; }
+        input, select, textarea, button.primary {
+            width: 100%; padding: 12px; border-radius: 10px;
+            border: 1px solid #3a3a3c; background: #2c2c2e; color: var(--text);
+            font-size: 1rem; margin-bottom: 6px;
+        }
+        button.primary { background: linear-gradient(135deg, #0a84ff, #0051d5); color: white; border: none; font-weight: 600; cursor: pointer; }
+        button.secondary { background: #2c2c2e; color: var(--text); border: none; border-radius: 10px; padding: 10px; width: 100%; cursor: pointer; margin-top: 6px; }
+        button.danger { background: var(--danger); color: white; border: none; border-radius: 8px; padding: 5px 10px; cursor: pointer; font-size: 0.8rem; }
+        button.edit { background: #3a3a3c; color: var(--text); border: none; border-radius: 8px; padding: 5px 10px; cursor: pointer; font-size: 0.8rem; margin-right: 6px; }
+
+        .food-list-item {
+            display: flex; align-items: center; gap: 12px;
+            padding: 10px 0; border-bottom: 1px solid #2c2c2e;
+        }
+        .food-thumb { width: 46px; height: 46px; border-radius: 8px; object-fit: cover; background: #2c2c2e; }
+
+        .modal {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 100;
+            display: none; align-items: flex-end; justify-content: center;
+        }
+        .modal.show { display: flex; }
+        .modal-content {
+            background: #1c1c1e; width: 100%; max-width: 480px;
+            border-radius: 20px 20px 0 0; padding: 20px; max-height: 88vh; overflow-y: auto;
+            border: 1px solid #2c2c2e;
+        }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .close-modal { background: none; border: none; font-size: 1.8rem; cursor: pointer; color: var(--icon); }
+
+        .tdee-result {
+            background: #2c2c2e; border-radius: 12px; padding: 14px; margin-top: 12px; text-align: center;
+        }
+        .tdee-result .big { font-size: 1.8rem; font-weight: 700; color: var(--accent-light); }
+        .photo-preview { max-width: 80px; max-height: 80px; border-radius: 8px; margin: 6px 0; }
+        .hidden { display: none !important; }
+        .row { display: flex; gap: 8px; }
+        .row > * { flex: 1; }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Nutrition</h1>
+        <div class="date-nav">
+            <button onclick="changeDate(-1)">‹</button>
+            <div class="date-display" id="currentDateDisplay">Today</div>
+            <button onclick="changeDate(1)">›</button>
+        </div>
+    </header>
+
+    <!-- Diary -->
+    <div id="diary" class="page active">
+        <div class="summary-card">
+            <div class="cal-ring">
+                <div class="ring" id="calRing" style="--pct:0">
+                    <div class="ring-inner">
+                        <div id="calRemaining">0</div>
+                        <span>remaining</span>
+                    </div>
+                </div>
+                <div class="macros">
+                    <div class="macro-row"><span>Calories</span><span id="calText">0 / 2000</span></div>
+                    <div class="macro-bar"><div class="macro-fill" id="calBar"></div></div>
+                    <div class="macro-row" style="margin-top:8px"><span style="color:#64d2ff">Protein</span><span id="pText">0g</span></div>
+                    <div class="macro-bar"><div class="macro-fill" id="pBar"></div></div>
+                    <div class="macro-row"><span style="color:#64d2ff">Carbs</span><span id="cText">0g</span></div>
+                    <div class="macro-bar"><div class="macro-fill" id="cBar"></div></div>
+                    <div class="macro-row"><span style="color:#64d2ff">Fat</span><span id="fText">0g</span></div>
+                    <div class="macro-bar"><div class="macro-fill" id="fBar"></div></div>
+                </div>
+            </div>
+        </div>
+        <div id="mealsContainer"></div>
+    </div>
+
+    <!-- Foods -->
+    <div id="foods" class="page">
+        <div class="card">
+            <h2 style="margin-bottom:12px">My Foods</h2>
+            <input id="foodSearch" placeholder="Search foods..." oninput="renderFoods()">
+            <div id="foodList"></div>
+        </div>
+        <div class="card">
+            <h3>Add New Food</h3>
+            <input id="foodName" placeholder="Food name">
+            <input id="foodCal" type="number" step="0.1" placeholder="Calories per 100g">
+            <div class="row">
+                <input id="foodProtein" type="number" step="0.1" placeholder="Protein">
+                <input id="foodCarbs" type="number" step="0.1" placeholder="Carbs">
+                <input id="foodFat" type="number" step="0.1" placeholder="Fat">
+            </div>
+            <input id="foodFiber" type="number" step="0.1" placeholder="Fiber (optional)">
+            <label>Photo</label>
+            <input type="file" id="foodPhoto" accept="image/*" onchange="previewPhoto(this)">
+            <img id="photoPreview" class="photo-preview hidden">
+            <button class="primary" onclick="addFood()">Add Food</button>
+        </div>
+        <div class="card">
+            <h3>Import / Export</h3>
+            <textarea id="importJson" rows="4" placeholder='Paste JSON array'></textarea>
+            <button class="primary" onclick="importFoods()">Import</button>
+            <button class="secondary" onclick="exportFoods()">Export</button>
+        </div>
+    </div>
+
+    <!-- Profile / TDEE -->
+    <div id="profile" class="page">
+        <div class="card">
+            <h2>Body Profile & TDEE</h2>
+            <div class="row">
+                <div>
+                    <label>Age</label>
+                    <input id="age" type="number" placeholder="28">
+                </div>
+                <div>
+                    <label>Gender</label>
+                    <select id="gender">
+                        <option value="male">Male</option>
+                        <option value="female">Female</option>
+                    </select>
+                </div>
+            </div>
+            <div class="row">
+                <div>
+                    <label>Weight (kg)</label>
+                    <input id="weight" type="number" step="0.1" placeholder="70">
+                </div>
+                <div>
+                    <label>Height (cm)</label>
+                    <input id="height" type="number" placeholder="175">
+                </div>
+            </div>
+            <label>Activity Level</label>
+            <select id="activity">
+                <option value="1.2">Sedentary (little/no exercise)</option>
+                <option value="1.375">Lightly active (1-3 days/week)</option>
+                <option value="1.55">Moderately active (3-5 days/week)</option>
+                <option value="1.725">Very active (6-7 days/week)</option>
+                <option value="1.9">Extra active (physical job + training)</option>
+            </select>
+            <button class="primary" onclick="calculateTDEE()">Calculate TDEE</button>
+            <div id="tdeeResult" class="tdee-result hidden">
+                <div>BMR: <span id="bmrVal">0</span> kcal</div>
+                <div class="big" id="tdeeVal">0</div>
+                <div>TDEE (maintenance)</div>
+                <label style="margin-top:14px">Set Calorie Goal</label>
+                <div class="row">
+                    <button class="secondary" onclick="setGoalFromTDEE(-500)">-500 (cut)</button>
+                    <button class="secondary" onclick="setGoalFromTDEE(0)">Maintain</button>
+                    <button class="secondary" onclick="setGoalFromTDEE(300)">+300 (bulk)</button>
+                </div>
+                <input id="customGoal" type="number" placeholder="Or enter custom calorie goal">
+                <button class="primary" onclick="applyCustomGoal()">Apply Goal</button>
+            </div>
+        </div>
+        <div class="card">
+            <h3>Current Goals</h3>
+            <div id="currentGoalsDisplay"></div>
+        </div>
+    </div>
+
+    <!-- Add Modal -->
+    <div id="addModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Add to <span id="modalMealName"></span></h3>
+                <button class="close-modal" onclick="closeModal()">×</button>
+            </div>
+            <input id="modalSearch" placeholder="Search foods..." oninput="filterModalFoods()">
+            <div id="modalFoodList"></div>
+            <div id="selectedFoodPanel" class="hidden" style="margin-top:16px">
+                <h4 id="selectedFoodName"></h4>
+                <label>Weight (grams)</label>
+                <input id="modalGrams" type="number" value="100" min="1">
+                <div id="modalCalc" style="margin:8px 0;font-size:0.88rem;color:var(--sub)"></div>
+                <button class="primary" onclick="confirmAddIngredient()">Add to Meal</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Food Modal -->
+    <div id="editModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Edit Food</h3>
+                <button class="close-modal" onclick="closeEditModal()">×</button>
+            </div>
+            <input id="editName" placeholder="Name">
+            <input id="editCal" type="number" step="0.1" placeholder="Calories / 100g">
+            <div class="row">
+                <input id="editProtein" type="number" step="0.1" placeholder="Protein">
+                <input id="editCarbs" type="number" step="0.1" placeholder="Carbs">
+                <input id="editFat" type="number" step="0.1" placeholder="Fat">
+            </div>
+            <input id="editFiber" type="number" step="0.1" placeholder="Fiber">
+            <button class="primary" onclick="saveEditFood()">Save Changes</button>
+        </div>
+    </div>
+
+    <div class="bottom-nav">
+        <button class="nav-btn active" onclick="showPage('diary')"><span>📅</span>Diary</button>
+        <button class="nav-btn" onclick="showPage('foods')"><span>🍎</span>Foods</button>
+        <button class="nav-btn" onclick="showPage('profile')"><span>👤</span>Profile</button>
+    </div>
+
+    <script>
+        const DEFAULT_FOODS = [
+            {id:1,name:"Chicken Breast (Raw)",calPer100g:110,protein:23.5,carbs:0,fat:4,fiber:0,photo:null},
+            {id:2,name:"Salmon Steak (Raw, Skin-on, Bone-in)",calPer100g:210,protein:20,carbs:0,fat:14,fiber:0,photo:null},
+            {id:3,name:"Chicken Thigh (Raw, Skin-on, Edible Meat)",calPer100g:200,protein:17.5,carbs:0,fat:0,fiber:0,photo:null},
+            {id:4,name:"Chicken Thigh (Raw, Skinless, Edible Meat)",calPer100g:145,protein:19.5,carbs:0,fat:0,fiber:0,photo:null},
+            {id:5,name:"Chicken Gizzard (Cooked)",calPer100g:94,protein:18,carbs:0,fat:2,fiber:0,photo:null},
+            {id:6,name:"Potato",calPer100g:77,protein:2,carbs:17.5,fat:0,fiber:0,photo:null},
+            {id:7,name:"Sweet Potato",calPer100g:115,protein:1.6,carbs:27,fat:0.2,fiber:0,photo:null},
+            {id:8,name:"Carrot",calPer100g:41,protein:0.9,carbs:9.6,fat:0,fiber:0,photo:null},
+            {id:9,name:"Cauliflower",calPer100g:25,protein:1.9,carbs:5,fat:0,fiber:0,photo:null},
+            {id:10,name:"Onion",calPer100g:40,protein:1.1,carbs:9.3,fat:0,fiber:0,photo:null},
+            {id:11,name:"Button Mushroom",calPer100g:22,protein:3.1,carbs:3.3,fat:0,fiber:0,photo:null},
+            {id:12,name:"Farfalle Pasta (Dry)",calPer100g:360,protein:0,carbs:0,fat:0,fiber:0,photo:null}
+        ];
+
+        const MEALS = ["Breakfast", "Lunch", "Dinner", "Snacks"];
+
+        let foods = JSON.parse(localStorage.getItem('nutritionFoods') || 'null');
+        if (!foods || foods.length === 0) {
+            foods = DEFAULT_FOODS;
+            localStorage.setItem('nutritionFoods', JSON.stringify(foods));
+        }
+        let logs = JSON.parse(localStorage.getItem('nutritionLogs') || '{}');
+        let goals = JSON.parse(localStorage.getItem('nutritionGoals') || '{"cal":2000,"protein":150,"carbs":250,"fat":70}');
+        let profile = JSON.parse(localStorage.getItem('nutritionProfile') || '{}');
+        let currentDate = new Date().toISOString().slice(0,10);
+        let currentMealType = null;
+        let selectedFoodForModal = null;
+        let editingFoodId = null;
+        let currentPhotoBase64 = null;
+        let lastTDEE = parseFloat(localStorage.getItem('lastTDEE')) || 0;
+
+        function saveFoods() { localStorage.setItem('nutritionFoods', JSON.stringify(foods)); }
+        function saveLogs() { localStorage.setItem('nutritionLogs', JSON.stringify(logs)); }
+        function saveGoalsData() { localStorage.setItem('nutritionGoals', JSON.stringify(goals)); }
+        function saveProfile() { localStorage.setItem('nutritionProfile', JSON.stringify(profile)); }
+
+        function changeDate(delta) {
+            const d = new Date(currentDate);
+            d.setDate(d.getDate() + delta);
+            currentDate = d.toISOString().slice(0,10);
+            renderDiary();
+        }
+
+        function showPage(id) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            event.target.closest('.nav-btn').classList.add('active');
+            if (id === 'diary') renderDiary();
+            if (id === 'foods') renderFoods();
+            if (id === 'profile') loadProfile();
+        }
+
+        function renderDiary() {
+            const today = new Date().toISOString().slice(0,10);
+            document.getElementById('currentDateDisplay').textContent = 
+                currentDate === today ? 'Today' : new Date(currentDate + 'T00:00').toLocaleDateString();
+
+            const dayLogs = logs[currentDate] || {};
+            let totalCal = 0, totalP = 0, totalC = 0, totalF = 0;
+
+            MEALS.forEach(m => {
+                (dayLogs[m] || []).forEach(item => {
+                    totalCal += item.cal || 0;
+                    totalP += item.protein || 0;
+                    totalC += item.carbs || 0;
+                    totalF += item.fat || 0;
+                });
+            });
+
+            const gCal = goals.cal || 2000;
+            const remaining = Math.max(0, gCal - totalCal);
+            const pct = Math.min(100, (totalCal / gCal) * 100);
+            document.getElementById('calRemaining').textContent = Math.round(remaining);
+            document.getElementById('calRing').style.setProperty('--pct', pct);
+            document.getElementById('calText').textContent = `${Math.round(totalCal)} / ${gCal}`;
+            document.getElementById('calBar').style.width = pct + '%';
+            document.getElementById('pText').textContent = Math.round(totalP) + 'g';
+            document.getElementById('cText').textContent = Math.round(totalC) + 'g';
+            document.getElementById('fText').textContent = Math.round(totalF) + 'g';
+            document.getElementById('pBar').style.width = Math.min(100, (totalP / (goals.protein || 150)) * 100) + '%';
+            document.getElementById('cBar').style.width = Math.min(100, (totalC / (goals.carbs || 250)) * 100) + '%';
+            document.getElementById('fBar').style.width = Math.min(100, (totalF / (goals.fat || 70)) * 100) + '%';
+
+            const container = document.getElementById('mealsContainer');
+            container.innerHTML = MEALS.map(meal => {
+                const items = dayLogs[meal] || [];
+                const mealCal = items.reduce((s, i) => s + (i.cal||0), 0);
+                return `
+                <div class="meal-section">
+                    <div class="meal-header">
+                        <span>${meal}</span>
+                        <div>
+                            <span style="margin-right:8px;font-weight:500;color:#ff9f0a">${Math.round(mealCal)} kcal</span>
+                            <button onclick="openAddModal('${meal}')">+ Add</button>
+                        </div>
+                    </div>
+                    <div class="meal-items">
+                        ${items.length === 0 ? '<div style="padding:14px;color:#636366;font-size:0.9rem">No foods logged</div>' : 
+                          items.map((it, idx) => `
+                            <div class="meal-item">
+                                <div>
+                                    <div class="item-name">${it.name}</div>
+                                    <div class="item-detail">${it.grams}g · P${Math.round(it.protein||0)} C${Math.round(it.carbs||0)} F${Math.round(it.fat||0)}</div>
+                                </div>
+                                <div style="display:flex;align-items:center;gap:8px">
+                                    <span class="item-cal">${Math.round(it.cal||0)}</span>
+                                    <button class="danger" onclick="deleteMealItem('${meal}',${idx})">×</button>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function openAddModal(meal) {
+            currentMealType = meal;
+            document.getElementById('modalMealName').textContent = meal;
+            document.getElementById('addModal').classList.add('show');
+            document.getElementById('modalSearch').value = '';
+            document.getElementById('selectedFoodPanel').classList.add('hidden');
+            filterModalFoods();
+        }
+        function closeModal() { document.getElementById('addModal').classList.remove('show'); }
+        function closeEditModal() { document.getElementById('editModal').classList.remove('show'); }
+
+        function filterModalFoods() {
+            const q = document.getElementById('modalSearch').value.toLowerCase();
+            const list = document.getElementById('modalFoodList');
+            const filtered = foods.filter(f => f.name.toLowerCase().includes(q));
+            list.innerHTML = filtered.map(f => `
+                <div class="meal-item" onclick="selectFoodForModal(${f.id})" style="cursor:pointer">
+                    <div>
+                        <div class="item-name">${f.name}</div>
+                        <div class="item-detail">${f.calPer100g} kcal / 100g</div>
+                    </div>
+                </div>
+            `).join('') || '<p style="color:#636366;padding:12px">No foods found</p>';
+        }
+        function selectFoodForModal(id) {
+            selectedFoodForModal = foods.find(f => f.id === id);
+            document.getElementById('selectedFoodName').textContent = selectedFoodForModal.name;
+            document.getElementById('selectedFoodPanel').classList.remove('hidden');
+            updateModalCalc();
+            document.getElementById('modalGrams').oninput = updateModalCalc;
+        }
+        function updateModalCalc() {
+            if (!selectedFoodForModal) return;
+            const g = parseFloat(document.getElementById('modalGrams').value) || 0;
+            const ratio = g / 100;
+            const cal = selectedFoodForModal.calPer100g * ratio;
+            document.getElementById('modalCalc').textContent = 
+                `${Math.round(cal)} kcal · P ${(selectedFoodForModal.protein*ratio).toFixed(1)}g · C ${(selectedFoodForModal.carbs*ratio).toFixed(1)}g · F ${(selectedFoodForModal.fat*ratio).toFixed(1)}g`;
+        }
+        function confirmAddIngredient() {
+            if (!selectedFoodForModal || !currentMealType) return;
+            const g = parseFloat(document.getElementById('modalGrams').value) || 0;
+            if (g <= 0) return alert('Enter weight');
+            const ratio = g / 100;
+            const item = {
+                foodId: selectedFoodForModal.id,
+                name: selectedFoodForModal.name,
+                grams: g,
+                cal: selectedFoodForModal.calPer100g * ratio,
+                protein: selectedFoodForModal.protein * ratio,
+                carbs: selectedFoodForModal.carbs * ratio,
+                fat: selectedFoodForModal.fat * ratio,
+                fiber: (selectedFoodForModal.fiber || 0) * ratio
+            };
+            if (!logs[currentDate]) logs[currentDate] = {};
+            if (!logs[currentDate][currentMealType]) logs[currentDate][currentMealType] = [];
+            logs[currentDate][currentMealType].push(item);
+            saveLogs();
+            closeModal();
+            renderDiary();
+        }
+        function deleteMealItem(meal, idx) {
+            if (!confirm('Remove this item?')) return;
+            logs[currentDate][meal].splice(idx, 1);
+            saveLogs();
+            renderDiary();
+        }
+
+        function renderFoods() {
+            const q = (document.getElementById('foodSearch')?.value || '').toLowerCase();
+            const list = document.getElementById('foodList');
+            const filtered = foods.filter(f => f.name.toLowerCase().includes(q));
+            if (filtered.length === 0) {
+                list.innerHTML = '<p style="color:#636366">No foods yet</p>';
+                return;
+            }
+            list.innerHTML = filtered.map(f => `
+                <div class="food-list-item">
+                    ${f.photo ? `<img src="${f.photo}" class="food-thumb">` : '<div class="food-thumb"></div>'}
+                    <div style="flex:1">
+                        <div style="font-weight:500">${f.name}</div>
+                        <div style="font-size:0.78rem;color:#8e8e93">${f.calPer100g} kcal · P${f.protein} C${f.carbs} F${f.fat}</div>
+                    </div>
+                    <div>
+                        <button class="edit" onclick="openEditFood(${f.id})">Edit</button>
+                        <button class="danger" onclick="deleteFood(${f.id})">Del</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function openEditFood(id) {
+            const f = foods.find(x => x.id === id);
+            if (!f) return;
+            editingFoodId = id;
+            document.getElementById('editName').value = f.name;
+            document.getElementById('editCal').value = f.calPer100g;
+            document.getElementById('editProtein').value = f.protein;
+            document.getElementById('editCarbs').value = f.carbs;
+            document.getElementById('editFat').value = f.fat;
+            document.getElementById('editFiber').value = f.fiber || 0;
+            document.getElementById('editModal').classList.add('show');
+        }
+        function saveEditFood() {
+            const f = foods.find(x => x.id === editingFoodId);
+            if (!f) return;
+            f.name = document.getElementById('editName').value.trim() || f.name;
+            f.calPer100g = parseFloat(document.getElementById('editCal').value) || f.calPer100g;
+            f.protein = parseFloat(document.getElementById('editProtein').value) || 0;
+            f.carbs = parseFloat(document.getElementById('editCarbs').value) || 0;
+            f.fat = parseFloat(document.getElementById('editFat').value) || 0;
+            f.fiber = parseFloat(document.getElementById('editFiber').value) || 0;
+            saveFoods();
+            closeEditModal();
+            renderFoods();
+            alert('Updated');
+        }
+
+        function previewPhoto(input) {
+            const file = input.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = e => {
+                currentPhotoBase64 = e.target.result;
+                const img = document.getElementById('photoPreview');
+                img.src = currentPhotoBase64;
+                img.classList.remove('hidden');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function addFood() {
+            const name = document.getElementById('foodName').value.trim();
+            const cal = parseFloat(document.getElementById('foodCal').value);
+            if (!name || isNaN(cal)) return alert('Name and calories required');
+            foods.push({
+                id: Date.now(),
+                name,
+                calPer100g: cal,
+                protein: parseFloat(document.getElementById('foodProtein').value) || 0,
+                carbs: parseFloat(document.getElementById('foodCarbs').value) || 0,
+                fat: parseFloat(document.getElementById('foodFat').value) || 0,
+                fiber: parseFloat(document.getElementById('foodFiber').value) || 0,
+                photo: currentPhotoBase64
+            });
+            saveFoods();
+            renderFoods();
+            document.getElementById('foodName').value = '';
+            document.getElementById('foodCal').value = '';
+            ['foodProtein','foodCarbs','foodFat','foodFiber'].forEach(id => document.getElementById(id).value = '');
+            document.getElementById('foodPhoto').value = '';
+            document.getElementById('photoPreview').classList.add('hidden');
+            currentPhotoBase64 = null;
+            alert('Added!');
+        }
+
+        function deleteFood(id) {
+            if (!confirm('Delete this food?')) return;
+            foods = foods.filter(f => f.id !== id);
+            saveFoods();
+            renderFoods();
+        }
+
+        function importFoods() {
+            const text = document.getElementById('importJson').value.trim();
+            if (!text) return alert('Paste JSON first');
+            try {
+                let data = text;
+                if (!data.startsWith('[')) data = '[' + data + ']';
+                data = data.replace(/,\s*]/g, ']').replace(/,\s*}/g, '}');
+                const imported = JSON.parse(data);
+                if (!Array.isArray(imported)) throw new Error('Not an array');
+                let added = 0;
+                imported.forEach(item => {
+                    if (!item.name || item.calPer100g == null) return;
+                    foods.push({
+                        id: Date.now() + Math.random(),
+                        name: item.name,
+                        calPer100g: parseFloat(item.calPer100g) || 0,
+                        protein: parseFloat(item.protein) || 0,
+                        carbs: parseFloat(item.carbs) || 0,
+                        fat: parseFloat(item.fat) || 0,
+                        fiber: parseFloat(item.fiber) || 0,
+                        photo: item.photo || null
+                    });
+                    added++;
+                });
+                saveFoods();
+                renderFoods();
+                document.getElementById('importJson').value = '';
+                alert(`Imported ${added} foods`);
+            } catch (e) {
+                alert('Invalid JSON: ' + e.message);
+            }
+        }
+
+        function exportFoods() {
+            const data = foods.map(f => ({
+                name: f.name, calPer100g: f.calPer100g, protein: f.protein,
+                carbs: f.carbs, fat: f.fat, fiber: f.fiber
+            }));
+            const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'foods.json';
+            a.click();
+        }
+
+        // TDEE - Mifflin-St Jeor
+        function calculateTDEE() {
+            const age = parseFloat(document.getElementById('age').value);
+            const gender = document.getElementById('gender').value;
+            const weight = parseFloat(document.getElementById('weight').value);
+            const height = parseFloat(document.getElementById('height').value);
+            const activity = parseFloat(document.getElementById('activity').value);
+            if (!age || !weight || !height) {
+                alert('Please fill age, weight, and height');
+                return false;
+            }
+
+            let bmr;
+            if (gender === 'male') {
+                bmr = 10 * weight + 6.25 * height - 5 * age + 5;
+            } else {
+                bmr = 10 * weight + 6.25 * height - 5 * age - 161;
+            }
+            const tdee = Math.round(bmr * activity);
+            lastTDEE = tdee;
+            localStorage.setItem('lastTDEE', tdee);
+
+            profile = { age, gender, weight, height, activity };
+            saveProfile();
+
+            document.getElementById('bmrVal').textContent = Math.round(bmr);
+            document.getElementById('tdeeVal').textContent = tdee;
+            document.getElementById('tdeeResult').classList.remove('hidden');
+            renderCurrentGoals();
+            return true;
+        }
+
+        function ensureTDEE() {
+            if (lastTDEE) return true;
+            const saved = parseFloat(localStorage.getItem('lastTDEE'));
+            if (saved) {
+                lastTDEE = saved;
+                return true;
+            }
+            return calculateTDEE();
+        }
+
+        function setGoalFromTDEE(delta) {
+            if (!ensureTDEE()) return;
+            goals.cal = Math.round(lastTDEE + delta);
+            goals.protein = Math.round((goals.cal * 0.3) / 4);
+            goals.carbs = Math.round((goals.cal * 0.4) / 4);
+            goals.fat = Math.round((goals.cal * 0.3) / 9);
+            saveGoalsData();
+            alert(`Calorie goal set to ${goals.cal} kcal`);
+            renderDiary();
+            renderCurrentGoals();
+        }
+
+        function applyCustomGoal() {
+            const customVal = parseFloat(document.getElementById('customGoal').value);
+            if (customVal && customVal > 0) {
+                goals.cal = Math.round(customVal);
+            } else {
+                if (!ensureTDEE()) return;
+                goals.cal = lastTDEE;
+            }
+            goals.protein = Math.round((goals.cal * 0.3) / 4);
+            goals.carbs = Math.round((goals.cal * 0.4) / 4);
+            goals.fat = Math.round((goals.cal * 0.3) / 9);
+            saveGoalsData();
+            alert(`Goal set to ${goals.cal} kcal`);
+            document.getElementById('customGoal').value = '';
+            renderDiary();
+            renderCurrentGoals();
+        }
+
+        function loadProfile() {
+            if (profile.age) document.getElementById('age').value = profile.age;
+            if (profile.gender) document.getElementById('gender').value = profile.gender;
+            if (profile.weight) document.getElementById('weight').value = profile.weight;
+            if (profile.height) document.getElementById('height').value = profile.height;
+            if (profile.activity) document.getElementById('activity').value = profile.activity;
+            renderCurrentGoals();
+        }
+        function renderCurrentGoals() {
+            document.getElementById('currentGoalsDisplay').innerHTML = `
+                <div>Calories: <strong>${goals.cal || 2000}</strong> kcal</div>
+                <div style="margin-top:6px;color:#8e8e93;font-size:0.9rem">
+                    Protein ${goals.protein||150}g · Carbs ${goals.carbs||250}g · Fat ${goals.fat||70}g
+                </div>
+            `;
+        }
+
+        // Init
+        renderDiary();
+        renderFoods();
+        loadProfile();
+    </script>
+</body>
+</html>
